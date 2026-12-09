@@ -1,0 +1,6 @@
+{
+  "name": "Warwolf Studio",
+  "description": "Voice-over narration studio and synchronized counterweight trebuchet physics storyboard for the 1304 Warwolf siege script.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
