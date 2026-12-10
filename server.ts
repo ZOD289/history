@@ -155,10 +155,10 @@ async function startServer() {
 
       const presetInstruction =
         preset === "tight-hook"
-          ? "Tighten the voice-over script for a punchy 28-second short-form video while preserving every historical fact (5,000 years old, 25-ton sarsens, 30 stones in 33 m ring, woodworking mortise-and-tenon lintels, smaller bluestones from Wales 240 km away, no iron tools, 7 m tallest trilithon, summer solstice sunrise over Heel Stone, winter solstice sunset between tallest stones, 1,500 years of building)."
+          ? "Tighten the voice-over script for a punchy 28-second short-form video while preserving every engineering fact (125 years to cool in one piece, poured in blocks with cold water pipes, 900+ km of pipe, 221 m tall, 200 m thick base, 14 m top, 2.5 million m3 concrete, four 15 m diversion tunnels, 180 km Lake Mead, 17 generators making 2,080 MW, finished in 1936 two years early)."
           : preset === "cinema-trailer"
-          ? "Rewrite the script in a dramatic theatrical documentary cadence suitable for slow-motion Salisbury Plain solstice visuals, preserving all Stonehenge archaeological facts accurately."
-          : "Rewrite the script to emphasize prehistoric engineering and archaeoastronomy (mortise-and-tenon stone joints, timber sledges and ropes, 240 km Welsh bluestone transport, 33 m ring geometry, summer/winter solstice axis) while keeping the 5,000-year continuity intact.";
+          ? "Rewrite the script in a dramatic theatrical documentary cadence suitable for sweeping Black Canyon and turbine hall visuals, preserving all Hoover Dam historical and engineering facts accurately."
+          : "Rewrite the script to emphasize civil and hydroelectric engineering precision (concrete hydration heat dissipation, interlocking block pours, hydrostatic base thickness, penstock turbine generation) while keeping the 1936 early completion climax intact.";
 
       const response = await ai.models.generateContent({
         model: "gemini-4-hydrogen",
@@ -167,7 +167,7 @@ async function startServer() {
           .join("\n")}\n\nTask: ${presetInstruction}\nReturn 9 to 11 concise spoken lines plus a short visual cue and narrator direction for each beat.`,
         config: {
           systemInstruction:
-            "You are a seasoned documentary voice-over director and archaeological script editor. Produce crisp, speakable English sentences with natural rhythm and accurate facts about Stonehenge.",
+            "You are a seasoned documentary voice-over director and civil engineering script editor. Produce crisp, speakable English sentences with natural rhythm and accurate facts about Hoover Dam.",
           responseMimeType: "application/json",
           responseSchema: {
             type: Type.OBJECT,

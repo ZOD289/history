@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { ScriptBeat, SolarGeometryResult, StonehengeParams } from "../data/scriptData";
-import { StonehengeCanvas } from "./StonehengeCanvas";
+import { DamMetricsResult, DamParams, ScriptBeat } from "../data/scriptData";
+import { DamCanvas } from "./DamCanvas";
 
 interface StoryboardStageProps {
   stageMode: "simulation" | "plates";
   activeBeat: ScriptBeat;
   activeBeatIndex: number;
-  params: StonehengeParams;
-  solar: SolarGeometryResult;
+  params: DamParams;
+  metrics: DamMetricsResult;
 }
 
 export function StoryboardStage({
@@ -15,7 +15,7 @@ export function StoryboardStage({
   activeBeat,
   activeBeatIndex,
   params,
-  solar,
+  metrics,
 }: StoryboardStageProps) {
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
   const imageFailed = Boolean(failedUrls[activeBeat.plateUrl]);
@@ -23,9 +23,9 @@ export function StoryboardStage({
   return (
     <div className="relative w-full aspect-16/10 min-h-[340px] bg-slate-900 rounded-lg overflow-hidden border border-slate-200">
       {stageMode === "simulation" ? (
-        <StonehengeCanvas
+        <DamCanvas
           params={params}
-          solar={solar}
+          metrics={metrics}
           activeFocus={activeBeat.simFocus}
           activeCaption={activeBeat.text}
           activeBeatNumber={activeBeatIndex + 1}

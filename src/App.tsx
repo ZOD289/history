@@ -10,24 +10,24 @@ import {
   X,
 } from "lucide-react";
 import { BeatScriptDeck } from "./components/BeatScriptDeck";
+import { DamControlStrip } from "./components/DamControlStrip";
 import { HistoricalDossier } from "./components/HistoricalDossier";
-import { StonehengeControlStrip } from "./components/StonehengeControlStrip";
 import { StoryboardStage } from "./components/StoryboardStage";
 import {
-  computeSolarGeometry,
+  computeDamMetrics,
   computeTimedBeats,
-  DEFAULT_STONEHENGE_PARAMS,
+  DamParams,
+  DEFAULT_DAM_PARAMS,
   formatTimecode,
   INITIAL_SCRIPT_BEATS,
   PLATES,
   ScriptBeat,
-  StonehengeParams,
   VOICE_OPTIONS,
   VoiceOption,
 } from "./data/scriptData";
 
-const STORAGE_SCRIPT_KEY = "stonehenge_studio_beats_v1";
-const STORAGE_PARAMS_KEY = "stonehenge_studio_params_v1";
+const STORAGE_SCRIPT_KEY = "hoover_studio_beats_v1";
+const STORAGE_PARAMS_KEY = "hoover_studio_params_v1";
 
 function base64ToBlobUrl(base64: string, mimeType: string): string {
   const binary = atob(base64);
@@ -53,23 +53,23 @@ export default function App() {
     return INITIAL_SCRIPT_BEATS;
   });
 
-  const [params, setParams] = useState<StonehengeParams>(() => {
+  const [params, setParams] = useState<DamParams>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_PARAMS_KEY);
       if (saved) {
-        return { ...DEFAULT_STONEHENGE_PARAMS, ...JSON.parse(saved) };
+        return { ...DEFAULT_DAM_PARAMS, ...JSON.parse(saved) };
       }
     } catch {
       // ignore storage errors
     }
-    return DEFAULT_STONEHENGE_PARAMS;
+    return DEFAULT_DAM_PARAMS;
   });
 
   const [stageMode, setStageMode] = useState<"simulation" | "plates">("simulation");
   const [selectedVoice, setSelectedVoice] = useState<VoiceOption["id"]>("Charon");
-  const [wpm, setWpm] = useState<number>(158);
+  const [wpm, setWpm] = useState<number>(162);
   const [deliveryStyle, setDeliveryStyle] = useState<string>(
-    "Authoritative historical documentary narrator, calm measured cadence, crisp articulation of stone weights and distances, gentle pause before the final line."
+    "Authoritative engineering documentary narrator, crisp articulation of dimensions and numbers, steady momentum through completion."
   );
 
   // Playback state (supports both generated Gemini TTS WAV and live teleprompter preview)
@@ -84,8 +84,8 @@ export default function App() {
   const [isAdaptingScript, setIsAdaptingScript] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Auto-sync solstice solar alignments on Beats 08 & 09
-  const [syncSolsticesToBeats, setSyncSolsticesToBeats] = useState(true);
+  // Auto-sync engineering construction stage across beats
+  const [syncStagesToBeats, setSyncStagesToBeats] = useState(true);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastTriggeredBeatRef = useRef<number>(-1);
@@ -112,7 +112,7 @@ export default function App() {
     };
   }, [audioUrl]);
 
-  const solar = useMemo(() => computeSolarGeometry(params), [params]);
+  const metrics = useMemo(() => computeDamMetrics(params), [params]);
 
   const { timedBeats, totalDurationSec, totalWords } = useMemo(
     () => computeTimedBeats(beats, wpm, audioUrl ? audioDuration : null),
@@ -134,35 +134,9 @@ export default function App() {
     return beats.some((b, i) => b.text !== INITIAL_SCRIPT_BEATS[i].text);
   }, [beats]);
 
-  const snapToSummerSolstice = () => {
-    const summerSolar = computeSolarGeometry({
-      dayOfYear: 172,
-      solarHour: 4.9,
-      phase: params.phase,
-    });
-    setParams((prev) => ({
-      ...prev,
-      dayOfYear: 172,
-      solarHour: Number((summerSolar.sunriseHour + 0.12).toFixed(2)),
-    }));
-  };
-
-  const snapToWinterSolstice = () => {
-    const winterSolar = computeSolarGeometry({
-      dayOfYear: 355,
-      solarHour: 15.8,
-      phase: params.phase,
-    });
-    setParams((prev) => ({
-      ...prev,
-      dayOfYear: 355,
-      solarHour: Number((winterSolar.sunsetHour - 0.12).toFixed(2)),
-    }));
-  };
-
-  // Auto-align solar geometry when playback enters Summer Solstice (Beat 08), Winter Solstice (Beat 09), or Timeline (Beat 10)
+  // Auto-sync dam phase when playing through cooling, diversion, and power generation beats
   useEffect(() => {
-    if (!isPlaying || !syncSolsticesToBeats) {
+    if (!isPlaying || !syncStagesToBeats) {
       if (!isPlaying) lastTriggeredBeatRef.current = -1;
       return;
     }
@@ -170,14 +144,26 @@ export default function App() {
     lastTriggeredBeatRef.current = activeBeatIndex;
 
     const focus = activeBeat?.simFocus;
-    if (focus === "summer") {
-      snapToSummerSolstice();
-    } else if (focus === "winter") {
-      snapToWinterSolstice();
-    } else if (focus === "timeline") {
-      setParams((prev) => ({ ...prev, phase: "1500bce" }));
+    if (focus === "hydration") {
+      setParams((prev) => ({ ...prev, stage: "cooling", coolingFlowPct: 0 }));
+    } else if (focus === "blocks" || focus === "pipes") {
+      setParams((prev) => ({ ...prev, stage: "cooling", coolingFlowPct: 100 }));
+    } else if (focus === "tunnels") {
+      setParams((prev) => ({ ...prev, stage: "diversion" }));
+    } else if (
+      focus === "height" ||
+      focus === "lakemead" ||
+      focus === "generators" ||
+      focus === "completion"
+    ) {
+      setParams((prev) => ({
+        ...prev,
+        stage: "completed",
+        coolingFlowPct: 100,
+        activeGenerators: 17,
+      }));
     }
-  }, [isPlaying, syncSolsticesToBeats, activeBeatIndex, activeBeat]);
+  }, [isPlaying, syncStagesToBeats, activeBeatIndex, activeBeat]);
 
   // Teleprompter clock when playing without generated audio
   useEffect(() => {
@@ -240,8 +226,13 @@ export default function App() {
   const handleSelectBeat = (index: number, startTime: number) => {
     handleSeek(startTime + 0.02);
     const focus = beats[index]?.simFocus;
-    if (focus === "summer") snapToSummerSolstice();
-    else if (focus === "winter") snapToWinterSolstice();
+    if (focus === "tunnels") {
+      setParams((prev) => ({ ...prev, stage: "diversion" }));
+    } else if (focus === "blocks" || focus === "pipes") {
+      setParams((prev) => ({ ...prev, stage: "cooling", coolingFlowPct: 100 }));
+    } else if (focus === "generators" || focus === "lakemead" || focus === "completion") {
+      setParams((prev) => ({ ...prev, stage: "completed", coolingFlowPct: 100 }));
+    }
   };
 
   const handleUpdateBeatText = (index: number, newText: string) => {
@@ -339,38 +330,34 @@ export default function App() {
       const mapped: ScriptBeat[] = data.beats.map((item, idx) => {
         const ratio = idx / Math.max(1, data.beats!.length - 1);
         const plateUrl =
-          ratio < 0.28
-            ? PLATES.solsticeSunrise
-            : ratio < 0.42
-            ? PLATES.mortiseJoints
-            : ratio < 0.6
-            ? PLATES.bluestoneTransport
-            : ratio < 0.78
-            ? PLATES.solsticeSunrise
-            : ratio < 0.9
-            ? PLATES.winterSunset
-            : PLATES.solsticeSunrise;
+          ratio < 0.3
+            ? PLATES.blocks
+            : ratio < 0.58
+            ? PLATES.aerial
+            : ratio < 0.72
+            ? PLATES.tunnels
+            : PLATES.turbines;
 
         const simFocus =
           ratio < 0.1
-            ? "circle"
+            ? "hydration"
             : ratio < 0.2
-            ? "weight"
+            ? "blocks"
             : ratio < 0.3
-            ? "ring33"
-            : ratio < 0.42
-            ? "joints"
-            : ratio < 0.54
-            ? "bluestones"
-            : ratio < 0.65
-            ? "tools"
-            : ratio < 0.74
-            ? "trilithon"
-            : ratio < 0.83
-            ? "summer"
-            : ratio < 0.92
-            ? "winter"
-            : "finale";
+            ? "pipes"
+            : ratio < 0.4
+            ? "height"
+            : ratio < 0.5
+            ? "profile"
+            : ratio < 0.6
+            ? "volume"
+            : ratio < 0.7
+            ? "tunnels"
+            : ratio < 0.8
+            ? "lakemead"
+            : ratio < 0.9
+            ? "generators"
+            : "completion";
 
         return {
           id: `adapted-${idx + 1}`,
@@ -423,7 +410,7 @@ export default function App() {
             href="#storyboard"
             className="font-serif text-lg font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
-            Salisbury Studio
+            Boulder Dam Studio
           </a>
 
           <nav
@@ -443,10 +430,10 @@ export default function App() {
               Script Sheet
             </a>
             <a
-              href="#solar-lab"
+              href="#engineering-lab"
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Solar Alignment
+              Engineering Lab
             </a>
             <a
               href="#historical-notes"
@@ -506,10 +493,10 @@ export default function App() {
             <p className="text-xs font-mono text-slate-500 mb-2">
               <span>Documentary Voice-Over Production</span>
               <span className="mx-2" aria-hidden="true">·</span>
-              <span>Salisbury Plain · c. 3000–1500 BCE</span>
+              <span>Black Canyon · Completed 1936</span>
             </p>
             <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 text-balance">
-              Stonehenge: Five Thousand Years Tracking the Sun
+              Hoover Dam: Ice-Cooled Concrete in Black Canyon
             </h1>
           </div>
 
@@ -529,7 +516,7 @@ export default function App() {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Solstice Plan
+              Dam Cross-Section
             </button>
             <button
               type="button"
@@ -555,7 +542,7 @@ export default function App() {
               activeBeat={activeBeat}
               activeBeatIndex={activeBeatIndex}
               params={params}
-              solar={solar}
+              metrics={metrics}
             />
 
             {/* Voice-Over Transport & Studio Controls */}
@@ -621,7 +608,7 @@ export default function App() {
                   {audioUrl && (
                     <a
                       href={audioUrl}
-                      download="stonehenge-voiceover.wav"
+                      download="hoover-dam-voiceover.wav"
                       className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition-colors whitespace-nowrap shrink-0"
                     >
                       <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -661,8 +648,8 @@ export default function App() {
                         className="text-xs font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-700"
                       >
                         <option value={145}>145 WPM (Measured)</option>
-                        <option value={158}>158 WPM (Standard)</option>
-                        <option value={178}>178 WPM (Brisk)</option>
+                        <option value={162}>162 WPM (Standard)</option>
+                        <option value={180}>180 WPM (Brisk)</option>
                       </select>
                     </div>
                   )}
@@ -682,7 +669,7 @@ export default function App() {
                     type="text"
                     value={deliveryStyle}
                     onChange={(e) => setDeliveryStyle(e.target.value)}
-                    placeholder="e.g., Authoritative documentary narrator..."
+                    placeholder="e.g., Authoritative engineering documentary narrator..."
                     className="w-full text-xs text-slate-900 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-700"
                   />
                 </div>
@@ -713,15 +700,13 @@ export default function App() {
           </div>
         </section>
 
-        {/* Interactive Solstice Alignment & Era Controls */}
-        <StonehengeControlStrip
+        {/* Interactive Concrete Cooling & Hydroelectric Strip */}
+        <DamControlStrip
           params={params}
-          solar={solar}
-          syncSolsticesToBeats={syncSolsticesToBeats}
+          metrics={metrics}
+          syncStagesToBeats={syncStagesToBeats}
           onChangeParams={setParams}
-          onToggleSyncSolstices={setSyncSolsticesToBeats}
-          onSnapSummerSolstice={snapToSummerSolstice}
-          onSnapWinterSolstice={snapToWinterSolstice}
+          onToggleSyncStages={setSyncStagesToBeats}
         />
 
         {/* Historical Context & Production Dossier */}
@@ -730,13 +715,13 @@ export default function App() {
 
       <footer className="border-t border-slate-200 bg-white mt-12">
         <div className="max-w-[1280px] mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>Salisbury Studio · Archaeoastronomy & Documentary Voice-Over Production</p>
+          <p>Boulder Dam Studio · Civil Engineering & Documentary Voice-Over Production</p>
           <div className="flex items-center gap-6">
             <a href="#storyboard" className="hover:text-slate-800 transition-colors">
               Storyboard
             </a>
-            <a href="#solar-lab" className="hover:text-slate-800 transition-colors">
-              Solar Alignment
+            <a href="#engineering-lab" className="hover:text-slate-800 transition-colors">
+              Engineering Lab
             </a>
             <a href="#historical-notes" className="hover:text-slate-800 transition-colors">
               Historical Notes
