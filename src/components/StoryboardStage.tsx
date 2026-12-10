@@ -1,16 +1,13 @@
 import { useState } from "react";
-import { OrlojParams, OrlojTelemetry, ScriptBeat } from "../data/scriptData";
-import { OrlojCanvas } from "./OrlojCanvas";
+import { ScriptBeat, SolarGeometryResult, StonehengeParams } from "../data/scriptData";
+import { StonehengeCanvas } from "./StonehengeCanvas";
 
 interface StoryboardStageProps {
   stageMode: "simulation" | "plates";
   activeBeat: ScriptBeat;
   activeBeatIndex: number;
-  params: OrlojParams;
-  telemetry: OrlojTelemetry;
-  apostleTrigger: number;
-  resetTrigger: number;
-  onTickTime?: (deltaHours: number) => void;
+  params: StonehengeParams;
+  solar: SolarGeometryResult;
 }
 
 export function StoryboardStage({
@@ -18,10 +15,7 @@ export function StoryboardStage({
   activeBeat,
   activeBeatIndex,
   params,
-  telemetry,
-  apostleTrigger,
-  resetTrigger,
-  onTickTime,
+  solar,
 }: StoryboardStageProps) {
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
   const imageFailed = Boolean(failedUrls[activeBeat.plateUrl]);
@@ -29,15 +23,12 @@ export function StoryboardStage({
   return (
     <div className="relative w-full aspect-16/10 min-h-[340px] bg-slate-900 rounded-lg overflow-hidden border border-slate-200">
       {stageMode === "simulation" ? (
-        <OrlojCanvas
+        <StonehengeCanvas
           params={params}
-          telemetry={telemetry}
-          apostleTrigger={apostleTrigger}
-          resetTrigger={resetTrigger}
+          solar={solar}
           activeFocus={activeBeat.simFocus}
           activeCaption={activeBeat.text}
           activeBeatNumber={activeBeatIndex + 1}
-          onTickTime={onTickTime}
         />
       ) : (
         <div className="relative w-full h-full bg-slate-900">

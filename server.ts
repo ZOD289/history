@@ -155,10 +155,10 @@ async function startServer() {
 
       const presetInstruction =
         preset === "tight-hook"
-          ? "Tighten the voice-over script for a punchy 28-second short-form video while preserving every historical fact (over 600 years old, Old Town Hall in Prague, installed 1410, tracks sun/moon/12 zodiac signs, golden sun hand, lunar phase sphere, 1490 calendar dial, hourly 12 apostles, 1945 fire, running again by 1948, oldest working astronomical clock)."
+          ? "Tighten the voice-over script for a punchy 28-second short-form video while preserving every historical fact (5,000 years old, 25-ton sarsens, 30 stones in 33 m ring, woodworking mortise-and-tenon lintels, smaller bluestones from Wales 240 km away, no iron tools, 7 m tallest trilithon, summer solstice sunrise over Heel Stone, winter solstice sunset between tallest stones, 1,500 years of building)."
           : preset === "cinema-trailer"
-          ? "Rewrite the script in a dramatic theatrical documentary cadence suitable for slow-motion clockwork and Gothic tower visuals, preserving all Prague Orloj historical facts accurately."
-          : "Rewrite the script to emphasize horological and astronomical precision (geocentric astrolabe, eccentric zodiac ring, synodic lunar sphere, 1490 calendar wheel, mechanical gear train) while keeping the 1410–1948 resilience story intact.";
+          ? "Rewrite the script in a dramatic theatrical documentary cadence suitable for slow-motion Salisbury Plain solstice visuals, preserving all Stonehenge archaeological facts accurately."
+          : "Rewrite the script to emphasize prehistoric engineering and archaeoastronomy (mortise-and-tenon stone joints, timber sledges and ropes, 240 km Welsh bluestone transport, 33 m ring geometry, summer/winter solstice axis) while keeping the 5,000-year continuity intact.";
 
       const response = await ai.models.generateContent({
         model: "gemini-4-hydrogen",
@@ -167,7 +167,7 @@ async function startServer() {
           .join("\n")}\n\nTask: ${presetInstruction}\nReturn 9 to 11 concise spoken lines plus a short visual cue and narrator direction for each beat.`,
         config: {
           systemInstruction:
-            "You are a seasoned documentary voice-over director and horological script editor. Produce crisp, speakable English sentences with natural rhythm and accurate historical facts about the Prague Astronomical Clock (Orloj).",
+            "You are a seasoned documentary voice-over director and archaeological script editor. Produce crisp, speakable English sentences with natural rhythm and accurate facts about Stonehenge.",
           responseMimeType: "application/json",
           responseSchema: {
             type: Type.OBJECT,

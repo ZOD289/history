@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Download,
@@ -11,23 +11,23 @@ import {
 } from "lucide-react";
 import { BeatScriptDeck } from "./components/BeatScriptDeck";
 import { HistoricalDossier } from "./components/HistoricalDossier";
-import { OrlojControlStrip } from "./components/OrlojControlStrip";
+import { StonehengeControlStrip } from "./components/StonehengeControlStrip";
 import { StoryboardStage } from "./components/StoryboardStage";
 import {
-  computeOrlojTelemetry,
+  computeSolarGeometry,
   computeTimedBeats,
-  DEFAULT_ORLOJ_PARAMS,
+  DEFAULT_STONEHENGE_PARAMS,
   formatTimecode,
   INITIAL_SCRIPT_BEATS,
-  OrlojParams,
   PLATES,
   ScriptBeat,
+  StonehengeParams,
   VOICE_OPTIONS,
   VoiceOption,
 } from "./data/scriptData";
 
-const STORAGE_SCRIPT_KEY = "orloj_studio_beats_v1";
-const STORAGE_PARAMS_KEY = "orloj_studio_params_v1";
+const STORAGE_SCRIPT_KEY = "stonehenge_studio_beats_v1";
+const STORAGE_PARAMS_KEY = "stonehenge_studio_params_v1";
 
 function base64ToBlobUrl(base64: string, mimeType: string): string {
   const binary = atob(base64);
@@ -53,23 +53,23 @@ export default function App() {
     return INITIAL_SCRIPT_BEATS;
   });
 
-  const [params, setParams] = useState<OrlojParams>(() => {
+  const [params, setParams] = useState<StonehengeParams>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_PARAMS_KEY);
       if (saved) {
-        return { ...DEFAULT_ORLOJ_PARAMS, ...JSON.parse(saved) };
+        return { ...DEFAULT_STONEHENGE_PARAMS, ...JSON.parse(saved) };
       }
     } catch {
       // ignore storage errors
     }
-    return DEFAULT_ORLOJ_PARAMS;
+    return DEFAULT_STONEHENGE_PARAMS;
   });
 
   const [stageMode, setStageMode] = useState<"simulation" | "plates">("simulation");
   const [selectedVoice, setSelectedVoice] = useState<VoiceOption["id"]>("Charon");
-  const [wpm, setWpm] = useState<number>(160);
+  const [wpm, setWpm] = useState<number>(158);
   const [deliveryStyle, setDeliveryStyle] = useState<string>(
-    "Authoritative historical documentary narrator, warm measured cadence, crisp pronunciation of dates, gentle pause before the final line."
+    "Authoritative historical documentary narrator, calm measured cadence, crisp articulation of stone weights and distances, gentle pause before the final line."
   );
 
   // Playback state (supports both generated Gemini TTS WAV and live teleprompter preview)
@@ -84,10 +84,8 @@ export default function App() {
   const [isAdaptingScript, setIsAdaptingScript] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Clock simulation triggers
-  const [apostleTrigger, setApostleTrigger] = useState(0);
-  const [resetTrigger, setResetTrigger] = useState(0);
-  const [syncApostlesToBeat, setSyncApostlesToBeat] = useState(true);
+  // Auto-sync solstice solar alignments on Beats 08 & 09
+  const [syncSolsticesToBeats, setSyncSolsticesToBeats] = useState(true);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastTriggeredBeatRef = useRef<number>(-1);
@@ -114,7 +112,7 @@ export default function App() {
     };
   }, [audioUrl]);
 
-  const telemetry = useMemo(() => computeOrlojTelemetry(params), [params]);
+  const solar = useMemo(() => computeSolarGeometry(params), [params]);
 
   const { timedBeats, totalDurationSec, totalWords } = useMemo(
     () => computeTimedBeats(beats, wpm, audioUrl ? audioDuration : null),
@@ -136,27 +134,50 @@ export default function App() {
     return beats.some((b, i) => b.text !== INITIAL_SCRIPT_BEATS[i].text);
   }, [beats]);
 
-  const handleTickTime = useCallback((deltaHours: number) => {
-    setParams((prev) => {
-      const nextHour = (prev.solarHour + deltaHours) % 24;
-      return {
-        ...prev,
-        solarHour: nextHour,
-      };
+  const snapToSummerSolstice = () => {
+    const summerSolar = computeSolarGeometry({
+      dayOfYear: 172,
+      solarHour: 4.9,
+      phase: params.phase,
     });
-  }, []);
+    setParams((prev) => ({
+      ...prev,
+      dayOfYear: 172,
+      solarHour: Number((summerSolar.sunriseHour + 0.12).toFixed(2)),
+    }));
+  };
 
-  // Trigger hourly apostle parade automatically when playback reaches Beat 07
+  const snapToWinterSolstice = () => {
+    const winterSolar = computeSolarGeometry({
+      dayOfYear: 355,
+      solarHour: 15.8,
+      phase: params.phase,
+    });
+    setParams((prev) => ({
+      ...prev,
+      dayOfYear: 355,
+      solarHour: Number((winterSolar.sunsetHour - 0.12).toFixed(2)),
+    }));
+  };
+
+  // Auto-align solar geometry when playback enters Summer Solstice (Beat 08), Winter Solstice (Beat 09), or Timeline (Beat 10)
   useEffect(() => {
-    if (!isPlaying || !syncApostlesToBeat) {
+    if (!isPlaying || !syncSolsticesToBeats) {
       if (!isPlaying) lastTriggeredBeatRef.current = -1;
       return;
     }
-    if (activeBeat?.simFocus === "apostles" && lastTriggeredBeatRef.current !== activeBeatIndex) {
-      lastTriggeredBeatRef.current = activeBeatIndex;
-      setApostleTrigger((c) => c + 1);
+    if (lastTriggeredBeatRef.current === activeBeatIndex) return;
+    lastTriggeredBeatRef.current = activeBeatIndex;
+
+    const focus = activeBeat?.simFocus;
+    if (focus === "summer") {
+      snapToSummerSolstice();
+    } else if (focus === "winter") {
+      snapToWinterSolstice();
+    } else if (focus === "timeline") {
+      setParams((prev) => ({ ...prev, phase: "1500bce" }));
     }
-  }, [isPlaying, syncApostlesToBeat, activeBeatIndex, activeBeat]);
+  }, [isPlaying, syncSolsticesToBeats, activeBeatIndex, activeBeat]);
 
   // Teleprompter clock when playing without generated audio
   useEffect(() => {
@@ -200,7 +221,6 @@ export default function App() {
     if (currentTime >= totalDurationSec - 0.05) {
       setCurrentTime(0);
       if (audioRef.current) audioRef.current.currentTime = 0;
-      setResetTrigger((c) => c + 1);
       lastTriggeredBeatRef.current = -1;
     }
     setIsPlaying((prev) => !prev);
@@ -213,16 +233,15 @@ export default function App() {
       audioRef.current.currentTime = clamped;
     }
     if (clamped < 1) {
-      setResetTrigger((c) => c + 1);
       lastTriggeredBeatRef.current = -1;
     }
   };
 
   const handleSelectBeat = (index: number, startTime: number) => {
     handleSeek(startTime + 0.02);
-    if (beats[index]?.simFocus === "apostles") {
-      setApostleTrigger((c) => c + 1);
-    }
+    const focus = beats[index]?.simFocus;
+    if (focus === "summer") snapToSummerSolstice();
+    else if (focus === "winter") snapToWinterSolstice();
   };
 
   const handleUpdateBeatText = (index: number, newText: string) => {
@@ -244,7 +263,6 @@ export default function App() {
     setAudioUrl(null);
     setAudioDuration(null);
     setGeneratedVoiceLabel(null);
-    setResetTrigger((c) => c + 1);
   };
 
   const handleGenerateVoiceOver = async () => {
@@ -282,7 +300,6 @@ export default function App() {
       });
       setGeneratedVoiceLabel(data.voiceName || selectedVoice);
       setCurrentTime(0);
-      setResetTrigger((c) => c + 1);
       lastTriggeredBeatRef.current = -1;
     } catch (err) {
       setErrorMessage(
@@ -322,33 +339,37 @@ export default function App() {
       const mapped: ScriptBeat[] = data.beats.map((item, idx) => {
         const ratio = idx / Math.max(1, data.beats!.length - 1);
         const plateUrl =
-          ratio < 0.22
-            ? PLATES.facade
-            : ratio < 0.52
-            ? PLATES.astrolabe
-            : ratio < 0.65
-            ? PLATES.calendarGears
-            : ratio < 0.8
-            ? PLATES.apostles
-            : PLATES.facade;
+          ratio < 0.28
+            ? PLATES.solsticeSunrise
+            : ratio < 0.42
+            ? PLATES.mortiseJoints
+            : ratio < 0.6
+            ? PLATES.bluestoneTransport
+            : ratio < 0.78
+            ? PLATES.solsticeSunrise
+            : ratio < 0.9
+            ? PLATES.winterSunset
+            : PLATES.solsticeSunrise;
 
         const simFocus =
-          ratio < 0.12
-            ? "facade"
-            : ratio < 0.24
-            ? "origin"
-            : ratio < 0.36
-            ? "dial"
-            : ratio < 0.48
-            ? "sun"
-            : ratio < 0.58
-            ? "moon"
-            : ratio < 0.68
-            ? "calendar"
-            : ratio < 0.8
-            ? "apostles"
-            : ratio < 0.9
-            ? "restoration"
+          ratio < 0.1
+            ? "circle"
+            : ratio < 0.2
+            ? "weight"
+            : ratio < 0.3
+            ? "ring33"
+            : ratio < 0.42
+            ? "joints"
+            : ratio < 0.54
+            ? "bluestones"
+            : ratio < 0.65
+            ? "tools"
+            : ratio < 0.74
+            ? "trilithon"
+            : ratio < 0.83
+            ? "summer"
+            : ratio < 0.92
+            ? "winter"
             : "finale";
 
         return {
@@ -367,7 +388,6 @@ export default function App() {
       setAudioUrl(null);
       setAudioDuration(null);
       setGeneratedVoiceLabel(null);
-      setResetTrigger((c) => c + 1);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Failed to adapt script.");
     } finally {
@@ -403,7 +423,7 @@ export default function App() {
             href="#storyboard"
             className="font-serif text-lg font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
-            Orloj Studio
+            Salisbury Studio
           </a>
 
           <nav
@@ -423,10 +443,10 @@ export default function App() {
               Script Sheet
             </a>
             <a
-              href="#clockwork-lab"
+              href="#solar-lab"
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Clockwork Lab
+              Solar Alignment
             </a>
             <a
               href="#historical-notes"
@@ -486,10 +506,10 @@ export default function App() {
             <p className="text-xs font-mono text-slate-500 mb-2">
               <span>Documentary Voice-Over Production</span>
               <span className="mx-2" aria-hidden="true">·</span>
-              <span>Old Town Hall, Prague · 1410</span>
+              <span>Salisbury Plain · c. 3000–1500 BCE</span>
             </p>
             <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 text-balance">
-              Gears and Sky: The Prague Astronomical Clock
+              Stonehenge: Five Thousand Years Tracking the Sun
             </h1>
           </div>
 
@@ -509,7 +529,7 @@ export default function App() {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Clockwork Simulation
+              Solstice Plan
             </button>
             <button
               type="button"
@@ -535,10 +555,7 @@ export default function App() {
               activeBeat={activeBeat}
               activeBeatIndex={activeBeatIndex}
               params={params}
-              telemetry={telemetry}
-              apostleTrigger={apostleTrigger}
-              resetTrigger={resetTrigger}
-              onTickTime={handleTickTime}
+              solar={solar}
             />
 
             {/* Voice-Over Transport & Studio Controls */}
@@ -604,7 +621,7 @@ export default function App() {
                   {audioUrl && (
                     <a
                       href={audioUrl}
-                      download="prague-orloj-voiceover.wav"
+                      download="stonehenge-voiceover.wav"
                       className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition-colors whitespace-nowrap shrink-0"
                     >
                       <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -644,8 +661,8 @@ export default function App() {
                         className="text-xs font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-700"
                       >
                         <option value={145}>145 WPM (Measured)</option>
-                        <option value={160}>160 WPM (Standard)</option>
-                        <option value={180}>180 WPM (Brisk)</option>
+                        <option value={158}>158 WPM (Standard)</option>
+                        <option value={178}>178 WPM (Brisk)</option>
                       </select>
                     </div>
                   )}
@@ -696,15 +713,15 @@ export default function App() {
           </div>
         </section>
 
-        {/* Interactive Astronomical Dial & Gearwork Strip */}
-        <OrlojControlStrip
+        {/* Interactive Solstice Alignment & Era Controls */}
+        <StonehengeControlStrip
           params={params}
-          telemetry={telemetry}
-          syncApostlesToBeat={syncApostlesToBeat}
+          solar={solar}
+          syncSolsticesToBeats={syncSolsticesToBeats}
           onChangeParams={setParams}
-          onToggleSyncApostles={setSyncApostlesToBeat}
-          onTriggerApostles={() => setApostleTrigger((c) => c + 1)}
-          onReset={() => setResetTrigger((c) => c + 1)}
+          onToggleSyncSolstices={setSyncSolsticesToBeats}
+          onSnapSummerSolstice={snapToSummerSolstice}
+          onSnapWinterSolstice={snapToWinterSolstice}
         />
 
         {/* Historical Context & Production Dossier */}
@@ -713,13 +730,13 @@ export default function App() {
 
       <footer className="border-t border-slate-200 bg-white mt-12">
         <div className="max-w-[1280px] mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>Orloj Studio · Historical Horology & Documentary Voice-Over Production</p>
+          <p>Salisbury Studio · Archaeoastronomy & Documentary Voice-Over Production</p>
           <div className="flex items-center gap-6">
             <a href="#storyboard" className="hover:text-slate-800 transition-colors">
               Storyboard
             </a>
-            <a href="#clockwork-lab" className="hover:text-slate-800 transition-colors">
-              Clockwork Lab
+            <a href="#solar-lab" className="hover:text-slate-800 transition-colors">
+              Solar Alignment
             </a>
             <a href="#historical-notes" className="hover:text-slate-800 transition-colors">
               Historical Notes

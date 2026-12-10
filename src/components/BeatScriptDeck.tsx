@@ -139,7 +139,7 @@ export function BeatScriptDeck({
             onClick={() => onAdaptScript("engineering-focus")}
             className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded hover:border-slate-300 hover:text-slate-900 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Clockwork Focus
+            Engineering Focus
           </button>
         </div>
       </div>
